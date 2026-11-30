@@ -1,0 +1,12 @@
+[project]
+name = "sealed-laboratory"
+version = "0.1.0"
+description = "Reagent loading demo for pip vs Poetry"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=2.2.3",
+    "numpy>=2.1",
+]
+
+[tool.poetry]
+package-mode = false
