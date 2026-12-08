@@ -15,7 +15,7 @@ def main() -> None:
     for reagent, info in REAGENTS.items():
         try:
             mod = importlib.import_module(reagent)
-        except ModuleNotFoundError:
+        except ImportError:
             missing.append(reagent)
             print(f"[MISSING] {reagent}")
         else:
@@ -29,11 +29,15 @@ def main() -> None:
           "  versions in poetry.lock so every install is identical.\n")
 
     if missing:
-        print("pip install -r requirements.txt\n"
-              "python3 loading.py")
+        print(f"Missing reagents: {', '.join(missing)}")
         print()
-        print("poetry install\n"
-              "poetry run python loading.py")
+        print("Install with pip:\n"
+              "  pip install -r ex0/requirements.txt\n"
+              "  python3 ex0/loading.py")
+        print()
+        print("Install with Poetry:\n"
+              "  poetry -C ex0 install\n"
+              "  poetry -C ex0 run python loading.py")
     else:
         print("All reagents present and accounted for.")
 
