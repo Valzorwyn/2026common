@@ -189,6 +189,69 @@ immediately.
 
 ---
 
+## Questions and answers
+
+### How does polymorphism let `DataStream` handle different data types without knowing their implementations? What are the benefits?
+
+`DataStream` only ever calls the methods declared on `DataProcessor`: `validate`,
+`ingest`, `output`. Each processor overrides them, and Python picks the right
+override **at runtime** based on the object's actual class. When `DataStream` asks
+each registered processor `validate(element)`, the `NumericProcessor` answers for
+numbers and the `TextProcessor` for strings, without `DataStream` containing a
+single `isinstance` check or knowing those classes exist.
+
+Benefits:
+- **Adding a data type never touches `DataStream`.** Write a new processor and
+  register it. The routing code is closed to modification but open to extension.
+- **Each processor's logic lives in one place** and can be tested on its own.
+- **Processors can be mixed, reordered or replaced** at runtime through
+  `register_processor`.
+
+### `DataProcessor` is an ABC and `ExportPlugin` is a Protocol. Both constrain what a class must provide. What is the actual difference, and why does a plugin system want the second one?
+
+- **ABC: nominal typing.** A class counts as a `DataProcessor` only if it **inherits**
+  from it. It's enforced at runtime (you can't instantiate a subclass that misses an
+  abstract method), and the base class can share real code, like `output()`.
+- **Protocol: structural typing.** A class counts as an `ExportPlugin` if it **has**
+  a matching `process_output` method, whatever it inherits from. `CSVExportPlugin`
+  and `JSONExportPlugin` don't inherit from anything. mypy checks the match
+  statically. At runtime it's plain duck typing.
+
+A plugin system wants the Protocol because **plugins are written by other people.**
+They shouldn't have to import your base class or fit into your class hierarchy just
+to be compatible. Any object with the right method fits, including classes from
+third-party libraries you can't modify. The core stays decoupled from its plugins,
+and mypy still catches a plugin with the wrong signature.
+
+### What would break, or become impossible, if `transform` and `revert` were on the `Creature` base class? (ex3)
+
+- **Every creature would be forced to implement them**, including Flameling and
+  Pyrodon, which can't transform. They would have to fake it (do nothing, return a
+  misleading message) or raise an error, so the interface would make promises the
+  objects can't keep.
+- **You could no longer ask "can this creature transform?"**
+  `isinstance(creature, TransformCapability)` would always be true, so
+  `AggressiveStrategy.is_valid` couldn't tell the two kinds of creature apart.
+- **Abilities couldn't be combined freely.** With capabilities as separate classes,
+  a creature picks exactly the abilities it has (`Creature` + any capabilities).
+  Putting every ability on the base class turns `Creature` into a growing list of
+  methods that most creatures don't support.
+
+### The tournament code never checks which family an entity belongs to, yet each one fights differently. Where did that decision move to, and what does that buy you when a new capability is added? (ex4)
+
+**It moved into the strategy objects.** Each opponent is paired with a
+`BattleStrategy`, and `battle()` just calls `strategy.act(creature)`. The strategy
+knows which capability it needs (`is_valid`) and how to use it (`act`). The tournament
+only knows the abstract interface.
+
+**What that buys you:** a new capability means a new capability class, creatures and
+a factory in `ex3`, plus **one new strategy** in `ex4`. `battle()`, the existing
+strategies and the existing creatures don't change. Each new behaviour is a new
+class, not another `if/elif` branch in battle code that has to know about every
+capability.
+
+---
+
 ## Resources
 
 - [`abc` — Abstract Base Classes](https://docs.python.org/3/library/abc.html)
